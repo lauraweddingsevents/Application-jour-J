@@ -85,7 +85,7 @@ function Contenu({
   const [onglet, setOnglet] = useState<Onglet>("miens");
   // Plan de salle du mariage, adapté au métier de l'intervenant
   const plan = usePlanIntervenant(jeton, chargeLe);
-  const avecPlan = Boolean(plan?.plans.length);
+  const avecPlan = Boolean(plan?.plans.length || plan?.documents.length);
   const maintenant = useMaintenant();
   const [retard, setRetard] = useState<MomentVue | null>(null);
   const [annonce, setAnnonce] = useState("");

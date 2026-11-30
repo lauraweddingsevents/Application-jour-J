@@ -14,6 +14,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Application indépendante, avec sa propre configuration
     "mon-relais-presta/**",
+    "mon-espace-maries/**",
   ]),
 ]);
 

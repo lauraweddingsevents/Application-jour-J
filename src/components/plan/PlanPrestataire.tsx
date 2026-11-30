@@ -14,19 +14,28 @@ import { normaliser } from "@/plan/normaliser";
 import { MENUS, type Element, type Invite, type PlanContenu, type Table } from "@/plan/types";
 
 export type PlanIntervenant = { id: string; nom: string; updated_at: string; contenu: PlanContenu };
-export type DonneesPlanIntervenant = { vue: VuePlan; plans: PlanIntervenant[] };
+export type DocumentIntervenant = { id: string; nom: string; type_mime: string; url: string; created_at: string };
+export type DonneesPlanIntervenant = { vue: VuePlan; plans: PlanIntervenant[]; documents: DocumentIntervenant[] };
 
 /** Plans du mariage pour ce lien (rechargés à chaque mise à jour du déroulé) */
 export function usePlanIntervenant(jeton: string, chargeLe: number) {
   const [donnees, setDonnees] = useState<DonneesPlanIntervenant | null>(null);
   useEffect(() => {
     avecMemoire(`plan-intervenant:${jeton}`, async () => {
-      const { data, error } = await supabaseAnonyme().rpc("plan_intervenant", { p_jeton: jeton });
-      if (error) throw error;
-      return data as DonneesPlanIntervenant | null;
+      const sb = supabaseAnonyme();
+      const [plan, docs] = await Promise.all([
+        sb.rpc("plan_intervenant", { p_jeton: jeton }),
+        sb.rpc("documents_intervenant", { p_jeton: jeton }),
+      ]);
+      if (plan.error) throw plan.error;
+      if (!plan.data) return null;
+      // Fichiers (PDF, photos) : absents si le script n'est pas encore installé
+      return { ...(plan.data as DonneesPlanIntervenant), documents: docs.error ? [] : (docs.data as DocumentIntervenant[]) };
     })
       .then((d) =>
-        setDonnees(d ? { ...d, plans: d.plans.map((p) => ({ ...p, contenu: normaliser(p.contenu) })) } : null),
+        setDonnees(
+          d ? { ...d, documents: d.documents ?? [], plans: d.plans.map((p) => ({ ...p, contenu: normaliser(p.contenu) })) } : null,
+        ),
       )
       .catch(() => {});
   }, [jeton, chargeLe]);
@@ -49,12 +58,14 @@ export function PlanPrestataire({ donnees }: { donnees: DonneesPlanIntervenant }
   const plan = donnees.plans.find((p) => p.id === planId) ?? donnees.plans[0];
   const [selection, setSelection] = useState<string | null>(null);
   const vue = donnees.vue;
-  if (!plan) return null;
+  const fichiers = <Fichiers documents={donnees.documents} />;
+  if (!plan) return fichiers;
   const c = plan.contenu;
   const choisi = c.items.find((e) => e.id === selection);
 
   return (
     <div className="flex flex-col gap-3">
+      {fichiers}
       {donnees.plans.length > 1 && (
         <div className="flex flex-wrap gap-2">
           {donnees.plans.map((p) => (
@@ -355,5 +366,36 @@ function ListeTables({ contenu: c, onChoisir }: { contenu: PlanContenu; onChoisi
         ))}
       </ul>
     </Carte>
+  );
+}
+
+// Plans reçus en PDF ou en photo (ajoutés par l'organisatrice)
+function Fichiers({ documents }: { documents: DocumentIntervenant[] }) {
+  if (!documents.length) return null;
+  return (
+    <div className="flex flex-col gap-3">
+      {documents.map((d) => (
+        <Carte key={d.id} className="p-3">
+          {d.type_mime.startsWith("image/") && (
+            <a href={d.url} target="_blank" rel="noopener noreferrer">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={d.url} alt={d.nom} className="w-full rounded-xl ring-1 ring-or-clair/40" />
+            </a>
+          )}
+          <div className="mt-2 flex items-center gap-3">
+            <span className="text-2xl" aria-hidden>{d.type_mime.startsWith("image/") ? "🖼" : "📄"}</span>
+            <span className="min-w-0 flex-1 truncate font-medium">{d.nom}</span>
+          </div>
+          <a
+            href={d.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3 flex min-h-[52px] items-center justify-center rounded-full bg-or px-6 font-medium text-blanc"
+          >
+            {d.type_mime === "application/pdf" ? "Ouvrir le plan (PDF)" : "Voir en grand"}
+          </a>
+        </Carte>
+      ))}
+    </div>
   );
 }

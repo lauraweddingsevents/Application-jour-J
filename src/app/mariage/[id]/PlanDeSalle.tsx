@@ -27,8 +27,10 @@ import { nomMariage, type Mariage } from "@/lib/types";
 import { pluriel, resume } from "@/plan/moteur";
 import type { Plan } from "@/plan/types";
 import { NouveauPlan } from "@/app/plans/MesPlans";
+import { listerDocuments, type DocumentPlan } from "@/lib/documentsPlan";
+import { AjoutDocument, ListeDocuments } from "./DocumentsPlan";
 
-type Fenetre = { type: "creer" } | { type: "relier" } | { type: "actions"; plan: Plan } | { type: "envoyee" } | null;
+type Fenetre = { type: "document" } | { type: "creer" } | { type: "relier" } | { type: "actions"; plan: Plan } | { type: "envoyee" } | null;
 
 export function PlanDeSalle({ mariage }: { mariage: Mariage }) {
   const router = useRouter();
@@ -37,6 +39,7 @@ export function PlanDeSalle({ mariage }: { mariage: Mariage }) {
   const modifiable = peutModifier(droits) && enLigne;
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [demandes, setDemandes] = useState<DemandeEnvoyee[]>([]);
+  const [documents, setDocuments] = useState<DocumentPlan[]>([]);
   const [erreur, setErreur] = useState("");
   const [fenetre, setFenetre] = useState<Fenetre>(null);
   const fermer = useCallback(() => setFenetre(null), []);
@@ -47,6 +50,9 @@ export function PlanDeSalle({ mariage }: { mariage: Mariage }) {
       .then(setPlans)
       .catch((e) => setErreur(messageErreur(e)));
     mesDemandes(mariage.id).then(setDemandes);
+    listerDocuments(mariage.id)
+      .then(setDocuments)
+      .catch(() => setDocuments([]));
   }, [mariage.id]);
   useEffect(charger, [charger]);
 
@@ -60,12 +66,13 @@ export function PlanDeSalle({ mariage }: { mariage: Mariage }) {
       {erreur && <p className="text-alerte">{erreur}</p>}
       {plans === null && !erreur && <p className="mt-6 text-center text-encre-doux">Chargement…</p>}
 
-      {plans?.length === 0 && (
+      {plans?.length === 0 && documents.length === 0 && (
         <Carte className="text-center">
           <p className="text-3xl" aria-hidden>🪑</p>
           <h2 className="mt-2 font-medium">Pas encore de plan de salle</h2>
           <p className="mt-1 text-sm text-encre-doux">
-            Créez le plan ici, ou reliez celui que les mariés ont déjà commencé sur Mon plan de salle.
+            Créez le plan ici, reliez celui que les mariés ont commencé sur Mon plan de salle, ou ajoutez le plan
+            qu&apos;on vous a envoyé (PDF ou photo).
           </p>
         </Carte>
       )}
@@ -140,6 +147,13 @@ export function PlanDeSalle({ mariage }: { mariage: Mariage }) {
         </ul>
       )}
 
+      {documents.length > 0 && (
+        <section className="mt-6">
+          <h2 className="text-sm font-medium uppercase tracking-wider text-encre-doux">Plans en PDF ou en photo</h2>
+          <ListeDocuments documents={documents} modifiable={modifiable} onChange={charger} />
+        </section>
+      )}
+
       {plans !== null && (
         <div className="mt-6 flex flex-col gap-2">
           <Bouton disabled={!modifiable} onClick={() => setFenetre({ type: "creer" })}>
@@ -148,9 +162,24 @@ export function PlanDeSalle({ mariage }: { mariage: Mariage }) {
           <Bouton variante="secondaire" disabled={!modifiable} onClick={() => setFenetre({ type: "relier" })}>
             🔗 Relier un plan existant
           </Bouton>
+          <Bouton variante="secondaire" disabled={!modifiable} onClick={() => setFenetre({ type: "document" })}>
+            📄 Ajouter un plan en PDF ou en photo
+          </Bouton>
           {!enLigne && <p className="text-center text-sm text-encre-doux">Connexion nécessaire pour créer ou relier un plan.</p>}
         </div>
       )}
+
+      <Feuille titre="Ajouter un plan en PDF ou en photo" ouverte={fenetre?.type === "document"} onFermer={fermer}>
+        {fenetre?.type === "document" && (
+          <AjoutDocument
+            mariageId={mariage.id}
+            onAjoute={() => {
+              setFenetre(null);
+              charger();
+            }}
+          />
+        )}
+      </Feuille>
 
       <Feuille titre="Créer un plan de salle" ouverte={fenetre?.type === "creer"} onFermer={fermer}>
         {fenetre?.type === "creer" && (
