@@ -5,6 +5,7 @@ import { envoyerEmail, type Message } from "./email";
 import { envoyerPush } from "./push";
 import { texteNotificationAdmin, texteNotificationCouple } from "@/lib/textesNotifications";
 import { dico } from "@/lib/i18n";
+import { texteInvitation } from "@/lib/textesInvitation";
 import type { Langue } from "@/lib/calculs";
 
 type Ligne = { id: number; couple_id: string | null; pour_admin: boolean; type: string; donnees: Record<string, unknown>; lien: string };
@@ -81,21 +82,22 @@ async function envoyer(admin: SupabaseClient, n: Ligne, c: CoupleN | null, admin
 // E-mail d'invitation (création de l'espace, ou « Renvoyer le lien de connexion »)
 export async function envoyerInvitations(coupleId: string) {
   const admin = supabaseAdmin();
-  const { data: c } = await admin.from("couples").select("prenom_1, prenom_2, langue").eq("id", coupleId).maybeSingle();
+  const { data: c } = await admin.from("couples").select("prenom_1, prenom_2, langue, formule").eq("id", coupleId).maybeSingle();
   const { data: maries } = await admin.from("personnes").select("email, prenom").eq("couple_id", coupleId);
   if (!c) return 0;
   let envoyes = 0;
   for (const m of maries ?? []) {
     const en = c.langue === "en";
     const lien = `${CONFIG.site}/connexion?email=${encodeURIComponent(m.email)}${en ? "&lang=en" : ""}`;
+    const inv = texteInvitation(c.langue, c.formule, m.prenom || c.prenom_1);
     const ok = await envoyerEmail(m.email, {
       langue: c.langue,
-      sujet: en ? "Your wedding space is ready" : "Votre espace mariés est prêt",
-      titre: en ? `Welcome, ${m.prenom || c.prenom_1}!` : `Bienvenue, ${m.prenom || c.prenom_1} !`,
-      paragraphes: en
-        ? ["Your private wedding space is ready: planning progress, budget, payments, documents and much more.", "To sign in, simply enter this email address: you'll receive a sign-in link, no password needed."]
-        : ["Votre espace privé est prêt : avancée de l'organisation, budget, paiements, documents et bien plus.", "Pour vous connecter, saisissez simplement cette adresse e-mail : vous recevrez un lien de connexion, sans mot de passe."],
-      bouton: { texte: en ? "Open my wedding space" : "Ouvrir mon espace mariés", url: lien },
+      sujet: inv.sujet,
+      titre: inv.titre,
+      paragraphes: inv.intro,
+      liste: inv.liste,
+      apres: inv.fin,
+      bouton: { texte: inv.bouton, url: lien },
     }).catch((e) => {
       console.error("Invitation", e);
       return false;

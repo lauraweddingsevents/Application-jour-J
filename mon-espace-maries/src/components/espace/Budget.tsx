@@ -38,6 +38,29 @@ export function Budget() {
     agir(() => sb().update({ [champ]: valeur }).eq("id", p.id));
   }
 
+  // Change l'ordre des postes (renumérote toute la liste pour un ordre toujours net)
+  async function deplacer(i: number, sens: -1 | 1) {
+    const liste = [...donnees!];
+    const j = i + sens;
+    if (j < 0 || j >= liste.length) return;
+    [liste[i], liste[j]] = [liste[j], liste[i]];
+    const aChanger = liste.map((x, k) => ({ x, ordre: k + 1 })).filter(({ x, ordre }) => x.ordre !== ordre);
+    setDonnees(liste.map((x, k) => ({ ...x, ordre: k + 1 })));
+    await agir(async () => {
+      const resultats = await Promise.all(aChanger.map(({ x, ordre }) => sb().update({ ordre }).eq("id", x.id)));
+      return { error: resultats.find((r) => r.error)?.error ?? null };
+    });
+  }
+
+  const fleches = (i: number, nom: string) => (
+    <span className="flex shrink-0 gap-1">
+      <button type="button" aria-label={`${tb.monter} ${nom}`} disabled={i === 0} onClick={() => deplacer(i, -1)}
+        className="flex size-8 items-center justify-center rounded-lg border border-champ bg-white text-bordeaux disabled:opacity-30">↑</button>
+      <button type="button" aria-label={`${tb.descendre} ${nom}`} disabled={i === donnees.length - 1} onClick={() => deplacer(i, 1)}
+        className="flex size-8 items-center justify-center rounded-lg border border-champ bg-white text-bordeaux disabled:opacity-30">↓</button>
+    </span>
+  );
+
   return (
     <>
       <EnTetePage titre={tb.titre} intro={droits.editer ? tb.intro : `${tb.intro} ${t.lectureSeule}`} />
@@ -59,7 +82,7 @@ export function Budget() {
         // Téléphone : une ligne par poste, montants en dessous
         <Carte className="px-4 py-1 sm:hidden">
           <ul>
-            {donnees.map((p) => {
+            {donnees.map((p, i) => {
               const d = ecart(p);
               return (
                 <li key={p.id} className="flex flex-col gap-1 border-b border-trait-fin py-2.5 last:border-none">
@@ -71,7 +94,7 @@ export function Budget() {
                       {formatEcart(d, langue)}
                     </span>
                   </div>
-                  <div className="flex items-center gap-3 text-[13px] text-doux">
+                  <div className="flex items-center gap-2 text-[13px] text-doux">
                     <span className="flex items-center gap-1">{tb.estime}
                       {droits.editer ? <CelluleMontant valeur={p.estime} libelle={`${tb.estime} – ${p.nom}`} onValider={(v) => modifierMontant(p, "estime", v)} /> : <span className="text-encre tabular-nums">{eur(centimes(p.estime))}</span>}
                     </span>
@@ -79,8 +102,11 @@ export function Budget() {
                       {droits.editer ? <CelluleMontant valeur={p.reel} libelle={`${tb.reel} – ${p.nom}`} onValider={(v) => modifierMontant(p, "reel", v)} /> : <span className="text-encre tabular-nums">{eur(centimes(p.reel))}</span>}
                     </span>
                     {droits.editer && (
-                      <button type="button" aria-label={`${t.supprimer} ${p.nom}`} onClick={() => confirm(t.confirmerSuppression) && agir(() => sb().delete().eq("id", p.id))}
-                        className="ml-auto flex size-9 items-center justify-center rounded-lg text-doux hover:text-rouge">×</button>
+                      <span className="ml-auto flex items-center gap-0.5">
+                        {fleches(i, p.nom)}
+                        <button type="button" aria-label={`${t.supprimer} ${p.nom}`} onClick={() => confirm(t.confirmerSuppression) && agir(() => sb().delete().eq("id", p.id))}
+                          className="flex size-8 items-center justify-center rounded-lg text-doux hover:text-rouge">×</button>
+                      </span>
                     )}
                   </div>
                 </li>
@@ -106,7 +132,7 @@ export function Budget() {
               </tr>
             </thead>
             <tbody>
-              {donnees.map((p) => {
+              {donnees.map((p, i) => {
                 const d = ecart(p);
                 return (
                   <tr key={p.id} className="border-b border-trait-fin last:border-none">
@@ -127,8 +153,11 @@ export function Budget() {
                     </td>
                     {droits.editer && (
                       <td className="pr-2">
+                        <span className="flex items-center gap-1">
+                        {fleches(i, p.nom)}
                         <button type="button" aria-label={`${t.supprimer} ${p.nom}`} onClick={() => confirm(t.confirmerSuppression) && agir(() => sb().delete().eq("id", p.id))}
                           className="flex size-9 items-center justify-center rounded-lg text-doux hover:text-rouge">×</button>
+                        </span>
                       </td>
                     )}
                   </tr>
@@ -177,7 +206,7 @@ function CelluleMontant({ valeur, libelle, onValider }: { valeur: number | null;
       onChange={(e) => setTexte(e.target.value.replace(/[^\d,.\s]/g, ""))}
       onBlur={() => onValider(texte)}
       onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-      className="min-h-9 w-[4.5rem] rounded-lg sm:w-24 border border-transparent bg-transparent px-1.5 text-right tabular-nums hover:border-champ focus:border-bordeaux focus:bg-white focus:outline-none"
+      className="min-h-9 w-16 rounded-lg sm:w-24 border border-transparent bg-transparent px-1.5 text-right tabular-nums hover:border-champ focus:border-bordeaux focus:bg-white focus:outline-none"
     />
   );
 }
