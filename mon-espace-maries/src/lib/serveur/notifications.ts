@@ -94,9 +94,11 @@ export async function envoyerInvitations(coupleId: string) {
       langue: c.langue,
       sujet: inv.sujet,
       titre: inv.titre,
+      mot: inv.mot,
       paragraphes: inv.intro,
       liste: inv.liste,
       apres: inv.fin,
+      encadre: { titre: inv.installation.titre, blocs: inv.installation.blocs, note: inv.installation.notifications },
       bouton: { texte: inv.bouton, url: lien },
     }).catch((e) => {
       console.error("Invitation", e);
