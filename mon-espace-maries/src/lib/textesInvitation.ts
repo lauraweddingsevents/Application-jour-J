@@ -8,8 +8,10 @@ export type Invitation = {
   sujet: string;
   titre: string;
   intro: string[];
+  mot: { texte: string[]; signature: string };            // le mot de Laura, en tête
   liste: { titre: string; texte: string }[];
   fin: string[];
+  installation: { titre: string; blocs: { titre: string; etapes: string[] }[]; notifications: string };
   bouton: string;
 };
 
@@ -19,6 +21,14 @@ export function texteInvitation(langue: Langue, formule: Formule, prenom: string
     return {
       sujet: "Your wedding space is ready",
       titre: `Welcome to your wedding space, ${prenom}!`,
+      mot: {
+        texte: [
+          "Dear couple,",
+          "This wedding space is a new tool that I have created and set up myself, to make planning your wedding easier and to give you a clear view of your file. It is brand new and comes at no extra cost: I hope you will enjoy it.",
+          "Please do not hesitate to share your feedback on the app and its interface, so that I can keep improving it.",
+        ],
+        signature: "Laura",
+      },
       intro: [
         "Your private space is ready. It brings together everything about your wedding planning, on your phone as well as on your computer.",
         "Here is what you can do in it:",
@@ -58,14 +68,45 @@ export function texteInvitation(langue: Langue, formule: Formule, prenom: string
       ],
       fin: [
         "To sign in, simply enter this email address: you will receive a sign-in link, no password needed. Each of you has your own access.",
-        "Tip: add the app to your phone's home screen to receive notifications.",
       ],
+      installation: {
+        titre: "Install the app on your phone",
+        blocs: [
+          {
+            titre: "On iPhone",
+            etapes: [
+              "Open the link below in Safari.",
+              "Tap the Share button (the square with an arrow) at the bottom of the screen.",
+              "Choose “Add to Home Screen”, then “Add”.",
+              "From now on, open your space from the “EM” icon on your home screen.",
+            ],
+          },
+          {
+            titre: "On Android",
+            etapes: [
+              "Open the link below in Chrome.",
+              "Tap the menu ⋮ at the top right.",
+              "Choose “Install app” (or “Add to Home screen”), then confirm.",
+              "From now on, open your space from the “EM” icon on your home screen.",
+            ],
+          },
+        ],
+        notifications: "To receive notifications (reminders, new appointments, confirmed payments): open the app from its icon, tap the bell, then “Turn on for this phone”.",
+      },
       bouton: "Open my wedding space",
     };
   }
   return {
     sujet: "Votre espace mariés est prêt",
     titre: `Bienvenue dans votre espace mariés, ${prenom} !`,
+    mot: {
+      texte: [
+        "Chers mariés,",
+        "Cet espace mariés est un nouvel outil créé et mis en place par mes soins, pour vous faciliter l'organisation de votre mariage et pour que vous ayez une vue sur votre dossier. Il est donc tout nouveau, et sans frais supplémentaires : j'espère qu'il vous plaira.",
+        "N'hésitez pas à me faire un retour sur cette application et cette interface, dans le but de l'améliorer.",
+      ],
+      signature: "Laura",
+    },
     intro: [
       "Votre espace privé est prêt. Vous y retrouvez toute l'organisation de votre mariage, sur téléphone comme sur ordinateur.",
       "Voici ce que vous pouvez y faire :",
@@ -105,8 +146,31 @@ export function texteInvitation(langue: Langue, formule: Formule, prenom: string
     ],
     fin: [
       "Pour vous connecter, saisissez simplement cette adresse e-mail : vous recevrez un lien de connexion, sans mot de passe. Chacun de vous a son propre accès.",
-      "Astuce : ajoutez l'appli à l'écran d'accueil de votre téléphone pour recevoir les notifications.",
     ],
+    installation: {
+      titre: "Installer l'appli sur votre téléphone",
+      blocs: [
+        {
+          titre: "Sur iPhone",
+          etapes: [
+            "Ouvrez le lien ci-dessous avec Safari.",
+            "Touchez le bouton Partager (le carré avec une flèche), en bas de l'écran.",
+            "Choisissez « Sur l'écran d'accueil », puis « Ajouter ».",
+            "Ouvrez désormais votre espace depuis l'icône « EM » de votre écran d'accueil.",
+          ],
+        },
+        {
+          titre: "Sur Android",
+          etapes: [
+            "Ouvrez le lien ci-dessous avec Chrome.",
+            "Touchez le menu ⋮ en haut à droite.",
+            "Choisissez « Installer l'application » (ou « Ajouter à l'écran d'accueil »), puis confirmez.",
+            "Ouvrez désormais votre espace depuis l'icône « EM » de votre écran d'accueil.",
+          ],
+        },
+      ],
+      notifications: "Pour recevoir les notifications (rappels, nouveaux rendez-vous, paiements confirmés) : ouvrez l'appli depuis son icône, touchez la cloche, puis « Activer sur ce téléphone ».",
+    },
     bouton: "Ouvrir mon espace mariés",
   };
 }
