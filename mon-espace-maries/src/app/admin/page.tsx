@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BarreProgression, Bouton, Carte, Champ, Chargement, EnTetePage, MessageErreur, MessageSucces, Pastille, Selecteur, Vide } from "@/components/ui";
-import { exiger, useDonnees } from "@/lib/espace";
+import { exiger, lireTout, useDonnees } from "@/lib/espace";
 import { supabaseNavigateur } from "@/lib/supabase/navigateur";
 import { aujourdhuiParis, avancement, formatDate, joursAvant, statutEtape, type Statut } from "@/lib/calculs";
 import { messageErreur } from "@/lib/erreurs";
@@ -18,10 +18,11 @@ async function charger() {
   const sb = supabaseNavigateur();
   const [couples, etapes, echeances, documents, questions, taches] = await Promise.all([
     exiger(sb.from("couples").select("*").order("date_mariage")),
-    exiger(sb.from("etapes").select("id, couple_id, parent_id, statut")),
+    // Par paquets : au-delà de 1 000 lignes, Supabase couperait les derniers couples
+    lireTout((de, a) => sb.from("etapes").select("id, couple_id, parent_id, statut").order("id").range(de, a)),
     exiger(sb.from("echeances").select("couple_id, libelle").eq("statut", "a_confirmer")),
     exiger(sb.from("documents").select("couple_id, nom").eq("statut", "en_relecture")),
-    exiger(sb.from("questions").select("couple_id, verdict").eq("verdict", "")),
+    lireTout((de, a) => sb.from("questions").select("id, couple_id, verdict").eq("verdict", "").order("id").range(de, a)),
     exiger(sb.from("taches").select("couple_id, intitule, date_butoir").is("fait_le", null).lt("date_butoir", aujourdhuiParis())),
   ]);
   return {

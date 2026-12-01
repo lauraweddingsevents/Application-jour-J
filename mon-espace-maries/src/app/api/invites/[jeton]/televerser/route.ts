@@ -1,6 +1,7 @@
 import { LIMITES, supabaseAdmin } from "@/lib/serveur/config";
 import { coupleDuJeton, estMediaAccepte, extension } from "@/lib/serveur/invites";
 import { refus } from "@/lib/serveur/acces";
+import { lireTout } from "@/lib/lireTout";
 
 type Fichier = { nom: string; type: string; taille: number };
 
@@ -22,8 +23,8 @@ export async function POST(requete: Request, { params }: RouteContext<"/api/invi
   }
 
   const admin = supabaseAdmin();
-  const { data: tailles } = await admin.from("medias").select("taille").eq("couple_id", couple.id);
-  const deja = (tailles ?? []).reduce((s, m) => s + Number(m.taille), 0);
+  const tailles = await lireTout<{ taille: number }>((de, a) => admin.from("medias").select("id, taille").eq("couple_id", couple.id).order("id").range(de, a));
+  const deja = tailles.reduce((s, m) => s + Number(m.taille), 0);
   if (deja + fichiers.reduce((s, f) => s + f.taille, 0) > LIMITES.parMariage) return refus("L'album de ce mariage est complet.", 413);
 
   const liens = [];
