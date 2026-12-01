@@ -167,5 +167,27 @@ select pg_temp.verifier(creer_rappels_taches() = 1, 'rappel 3 jours avant la dat
 select pg_temp.verifier(creer_rappels_rdv() = 0, 'pas de rappel veille pour un rendez-vous ajouté par le couple');
 select pg_temp.verifier(creer_notifications_album() = 1, 'album ouvert → notification + demande d''avis');
 select pg_temp.verifier((select count(*) from prendre_notifications(100)) >= 7, 'file d''envoi des notifications');
+
+-- ---------- Sous-étapes particulières ----------
+reset role;
+insert into etapes (couple_id, nom, ordre) values
+  (:'c', 'Recherche robe de mariée', 20), (:'c', 'Recherche coiffeuse', 21), (:'c', 'Cérémonie laique', 22), (:'c', 'Recherche costume', 23);
+select pg_temp.verifier((select array_agg(s.nom order by s.ordre) from etapes s join etapes p on p.id = s.parent_id where p.couple_id = :'c' and p.nom = 'Recherche robe de mariée')
+  = '{Premiers essais,Commande de la robe,Essais et retouches,Dernier essayage,Récupération de la robe}', 'robe : sous-étapes particulières à la place de la recherche');
+select pg_temp.verifier((select count(*) from etapes s join etapes p on p.id = s.parent_id where p.couple_id = :'c' and p.nom = 'Recherche coiffeuse') = 6, 'coiffeuse : 5 sous-étapes de recherche + essai coiffure et maquillage');
+select pg_temp.verifier((select count(*) from etapes s join etapes p on p.id = s.parent_id where p.couple_id = :'c' and p.nom = 'Cérémonie laique') = 4, 'cérémonie laïque (avec ou sans accent) : 4 sous-étapes');
+-- Dossier en cours : une ancienne étape « robe » avec les sous-étapes de recherche
+insert into etapes (couple_id, nom, ordre) values (:'a', 'Robe', 30);
+delete from etapes where parent_id = (select id from etapes where couple_id = :'a' and nom = 'Robe');
+insert into etapes (couple_id, parent_id, nom, ordre) select :'a', id, 'Demande de devis', 1 from etapes where couple_id = :'a' and nom = 'Robe';
+-- … et une ancienne « Recherche costume » déjà avancée
+insert into etapes (couple_id, nom, ordre) values (:'a', 'Costume du marié', 31);
+delete from etapes where parent_id = (select id from etapes where couple_id = :'a' and nom = 'Costume du marié');
+insert into etapes (couple_id, parent_id, nom, ordre, statut) select :'a', id, 'Demande de devis', 1, 'termine' from etapes where couple_id = :'a' and nom = 'Costume du marié';
+select appliquer_sous_etapes_particulieres();
+select pg_temp.verifier((select count(*) from etapes s join etapes p on p.id = s.parent_id where p.couple_id = :'a' and p.nom = 'Robe' and s.nom = 'Demande de devis') = 0
+  and (select count(*) from etapes s join etapes p on p.id = s.parent_id where p.couple_id = :'a' and p.nom = 'Robe') = 5, 'dossier en cours : sous-étapes de la robe remplacées');
+select pg_temp.verifier((select count(*) from etapes s join etapes p on p.id = s.parent_id where p.couple_id = :'a' and p.nom = 'Costume du marié') = 1, 'dossier en cours déjà avancé : rien n''est touché');
+select pg_temp.verifier(appliquer_sous_etapes_particulieres() = 0, 'mise à jour sans effet si relancée');
 reset role;
 \echo 'Tous les tests de sécurité sont passés.'

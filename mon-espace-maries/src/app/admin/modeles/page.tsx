@@ -15,7 +15,8 @@ export default function Modeles() {
       <EnTetePage titre="Modèles types" intro="Copiés dans chaque nouvel espace à sa création. Les modifier ne change pas les espaces déjà créés." />
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 xl:items-start">
         <ListeModele table="modele_etapes" titre="Rétroplanning type" aide="Les étapes qui commencent par « Recherche » reçoivent automatiquement les sous-étapes types. « Qui » : Laura (L), les mariés (M) ou personne (—)." avecResponsable />
-        <ListeModele table="modele_sous_etapes" titre="Sous-étapes d'une recherche de prestataire" aide="Ajoutées à chaque nouvelle « Recherche … », y compris en cours d'organisation." />
+        <ListeModele table="modele_sous_etapes" casId={null} titre="Sous-étapes d'une recherche de prestataire" aide="Ajoutées à chaque nouvelle « Recherche … », y compris en cours d'organisation (sauf si une sous-étape particulière les remplace)." />
+        <CasModele />
         <ListeModele table="modele_budget" titre="Budget type" aide="Montant estimé facultatif." avecMontant />
         <QuestionsModele />
       </div>
@@ -23,8 +24,17 @@ export default function Modeles() {
   );
 }
 
-function ListeModele({ table, titre, aide, avecMontant = false, avecResponsable = false }: { table: Table; titre: string; aide: string; avecMontant?: boolean; avecResponsable?: boolean }) {
-  const { donnees, erreur, recharger } = useDonnees(() => exiger(supabaseNavigateur().from(table).select("*").order("ordre")) as Promise<Ligne[]>, [table]);
+function ListeModele({ table, titre, aide, avecMontant = false, avecResponsable = false, casId, integre = false }: {
+  table: Table; titre: string; aide?: string; avecMontant?: boolean; avecResponsable?: boolean;
+  casId?: string | null;  // sous-étapes : null = celles de toute recherche, sinon celles d'un cas particulier
+  integre?: boolean;      // affichée à l'intérieur d'une autre carte
+}) {
+  const { donnees, erreur, recharger } = useDonnees(() => {
+    let requete = supabaseNavigateur().from(table).select("*");
+    if (casId === null) requete = requete.is("cas_id", null);
+    else if (casId) requete = requete.eq("cas_id", casId);
+    return exiger(requete.order("ordre")) as Promise<Ligne[]>;
+  }, [table, casId]);
   const { agir, erreurAction } = useAgir(recharger, "fr");
   const [nouveau, setNouveau] = useState("");
   const sb = () => supabaseNavigateur().from(table);
@@ -38,12 +48,15 @@ function ListeModele({ table, titre, aide, avecMontant = false, avecResponsable 
     await agir(() => sb().update({ ordre: a.ordre === b.ordre ? a.ordre + sens * -1 : a.ordre }).eq("id", b.id));
   }
 
+  const Cadre = integre ? "div" : Carte;
   return (
-    <Carte className="flex flex-col gap-3">
-      <div>
-        <TitreCarte>{titre}</TitreCarte>
-        <p className="text-xs text-doux">{aide}</p>
-      </div>
+    <Cadre className="flex flex-col gap-3">
+      {!integre && (
+        <div>
+          <TitreCarte>{titre}</TitreCarte>
+          <p className="text-xs text-doux">{aide}</p>
+        </div>
+      )}
       <MessageErreur>{erreur || erreurAction}</MessageErreur>
       {!donnees ? <Chargement /> : (
         <ol className="flex flex-col gap-1.5">
@@ -83,9 +96,71 @@ function ListeModele({ table, titre, aide, avecMontant = false, avecResponsable 
         if (!nouveau.trim()) return;
         const nom = nouveau.trim();
         setNouveau("");
-        agir(() => sb().insert({ nom, ordre: Math.max(0, ...(donnees ?? []).map((x) => x.ordre)) + 1 }));
+        agir(() => sb().insert({ nom, ordre: Math.max(0, ...(donnees ?? []).map((x) => x.ordre)) + 1, ...(casId ? { cas_id: casId } : {}) }));
       }}>
         <input aria-label={`Ajouter à ${titre}`} placeholder="Ajouter…" value={nouveau} onChange={(e) => setNouveau(e.target.value)} maxLength={120}
+          className="min-h-11 min-w-0 flex-1 rounded-[10px] border border-champ bg-white px-3 text-sm" />
+        <Bouton type="submit">Ajouter</Bouton>
+      </form>
+    </Cadre>
+  );
+}
+
+type Cas = { id: string; nom: string; mots_cles: string[]; remplace: boolean; ordre: number };
+
+// Sous-étapes particulières : reconnues par des mots dans le nom de l'étape (robe, costume, laïque…)
+function CasModele() {
+  const { donnees, erreur, recharger } = useDonnees(() => exiger(supabaseNavigateur().from("modele_cas").select("*").order("ordre")) as Promise<Cas[]>, []);
+  const { agir, erreurAction } = useAgir(recharger, "fr");
+  const [nouveau, setNouveau] = useState("");
+  const sb = () => supabaseNavigateur().from("modele_cas");
+
+  return (
+    <Carte className="flex flex-col gap-3 xl:col-span-2">
+      <div>
+        <TitreCarte>Sous-étapes particulières</TitreCarte>
+        <p className="text-xs leading-relaxed text-doux">
+          Quand le nom d&apos;une étape contient un des mots indiqués (majuscules ignorées), elle reçoit ces sous-étapes, à la place des sous-étapes de recherche ou en plus.
+          S&apos;applique aux étapes ajoutées ensuite, dans tous les espaces.
+        </p>
+      </div>
+      <MessageErreur>{erreur || erreurAction}</MessageErreur>
+      {!donnees ? <Chargement /> : (
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          {donnees.map((c) => (
+            <div key={c.id} className="flex flex-col gap-2.5 rounded-xl border border-trait bg-fond/60 p-3">
+              <div className="flex items-center gap-2">
+                <input aria-label="Nom du cas" defaultValue={c.nom} maxLength={120}
+                  onBlur={(e) => e.target.value.trim() && e.target.value !== c.nom && agir(() => sb().update({ nom: e.target.value.trim() }).eq("id", c.id))}
+                  className="min-h-10 min-w-0 flex-1 rounded-[10px] border border-champ bg-white px-2.5 font-titre text-lg font-semibold" />
+                <button type="button" aria-label={`Supprimer le cas ${c.nom}`} onClick={() => confirm(`Supprimer « ${c.nom} » et ses sous-étapes ?`) && agir(() => sb().delete().eq("id", c.id))}
+                  className="flex size-10 items-center justify-center rounded-[10px] text-doux hover:text-rouge">×</button>
+              </div>
+              <label className="flex flex-col gap-1 text-xs text-doux">
+                Mots reconnus dans le nom de l&apos;étape (séparés par des virgules)
+                <input defaultValue={c.mots_cles.join(", ")} placeholder="robe"
+                  onBlur={(e) => {
+                    const mots = e.target.value.split(",").map((m) => m.trim()).filter(Boolean);
+                    if (mots.join(",") !== c.mots_cles.join(",")) agir(() => sb().update({ mots_cles: mots }).eq("id", c.id));
+                  }}
+                  className="min-h-10 rounded-[10px] border border-champ bg-white px-2.5 text-sm text-encre" />
+              </label>
+              <Selecteur id={`cas-mode-${c.id}`} libelle="Ces sous-étapes…" value={c.remplace ? "remplace" : "ajoute"}
+                onChange={(e) => agir(() => sb().update({ remplace: e.target.value === "remplace" }).eq("id", c.id))}
+                options={[{ valeur: "remplace", texte: "remplacent les sous-étapes de recherche" }, { valeur: "ajoute", texte: "s'ajoutent aux sous-étapes de recherche" }]} />
+              <ListeModele table="modele_sous_etapes" casId={c.id} titre={c.nom} integre />
+            </div>
+          ))}
+        </div>
+      )}
+      <form className="flex gap-2" onSubmit={(e) => {
+        e.preventDefault();
+        if (!nouveau.trim()) return;
+        const nom = nouveau.trim();
+        setNouveau("");
+        agir(() => sb().insert({ nom, mots_cles: [nom.toLowerCase()], remplace: true, ordre: Math.max(0, ...(donnees ?? []).map((x) => x.ordre)) + 1 }));
+      }}>
+        <input aria-label="Nouveau cas" placeholder="Nouveau cas (ex. : Faire-part)" value={nouveau} onChange={(e) => setNouveau(e.target.value)} maxLength={120}
           className="min-h-11 min-w-0 flex-1 rounded-[10px] border border-champ bg-white px-3 text-sm" />
         <Bouton type="submit">Ajouter</Bouton>
       </form>

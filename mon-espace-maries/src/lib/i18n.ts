@@ -94,6 +94,8 @@ const fr = {
     nomPoste: "Nom du poste",
     depassement: "dépassement",
     economie: "économie",
+    monter: "Monter",
+    descendre: "Descendre",
     vide: "Aucun poste de budget pour le moment.",
   },
 
@@ -376,6 +378,8 @@ const en: Dictionnaire = {
     nomPoste: "Item name",
     depassement: "over budget",
     economie: "saving",
+    monter: "Move up",
+    descendre: "Move down",
     vide: "No budget items yet.",
   },
 

@@ -21,6 +21,17 @@ Choix validés avec Laura (cahier des charges et échanges du 26 novembre 2026).
   « Par Laura » / « Par vous » sans pouvoir le changer. Une étape ajoutée par les mariés est
   « par les mariés ». Le choix peut être pré-réglé dans le rétroplanning type.
 
+## Sous-étapes particulières
+- Modèles types › « Sous-étapes particulières » : quand le nom d'une étape contient un mot
+  indiqué, elle reçoit des sous-étapes propres, qui remplacent celles d'une recherche ou s'y ajoutent.
+- Cas de départ : coiffure et maquillage (« Essai coiffure et maquillage réalisé », en plus),
+  robe de mariée, costume, cérémonie laïque (à la place).
+- À l'installation, les dossiers en cours sont mis à jour, sauf les étapes déjà avancées.
+
+## Invitation et budget
+- L'e-mail d'invitation présente chaque partie de l'espace, adapté à la formule et à la langue.
+- Les postes du budget se classent avec ↑ ↓ (Laura, et les mariés en Coordination).
+
 ## Droits selon la formule
 - **Organisation complète** : rétroplanning, budget, prestataires en lecture seule ; documents partagés par Laura.
 - **Coordination** (jour J, 2 jours, 3 jours) : le couple modifie rétroplanning, budget,

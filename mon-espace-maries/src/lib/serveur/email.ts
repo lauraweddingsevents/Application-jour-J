@@ -7,6 +7,8 @@ export type Message = {
   sujet: string;
   titre: string;
   paragraphes: string[];
+  liste?: { titre: string; texte: string }[];   // rubriques présentées sous les paragraphes
+  apres?: string[];                             // paragraphes après la liste
   bouton?: { texte: string; url: string };
   boutons?: { texte: string; url: string }[];
   langue?: Langue;
@@ -45,6 +47,8 @@ export function html(m: Message) {
 <div style="background:#FFFDF9;border:1px solid #E6DCCE;border-radius:18px;padding:26px 22px">
 <h1 style="font-family:'Cormorant Garamond',Georgia,serif;font-size:26px;font-weight:600;margin:0 0 14px;line-height:1.2">${echapper(m.titre)}</h1>
 ${m.paragraphes.map((p) => `<p style="font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;margin:0 0 10px;white-space:pre-line">${echapper(p)}</p>`).join("")}
+${(m.liste ?? []).map((l) => `<p style="font-family:Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;margin:0 0 10px;padding-left:12px;border-left:3px solid #E07B39"><strong style="color:#6B1E2E">${echapper(l.titre)}</strong><br>${echapper(l.texte)}</p>`).join("")}
+${(m.apres ?? []).map((p) => `<p style="font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;margin:14px 0 0">${echapper(p)}</p>`).join("")}
 ${tous.map((b, i) => bouton(b, i === 0)).join("")}
 </div>
 <p style="text-align:center;font-family:Helvetica,Arial,sans-serif;font-size:12px;color:#6E5F5A;margin:18px 0 0;line-height:1.5">${pied}</p>
@@ -53,7 +57,7 @@ ${tous.map((b, i) => bouton(b, i === 0)).join("")}
 
 function texte(m: Message) {
   const tous = [...(m.bouton ? [m.bouton] : []), ...(m.boutons ?? [])];
-  return [m.titre, "", ...m.paragraphes, "", ...tous.map((b) => `${b.texte} : ${b.url}`)].join("\n").trim();
+  return [m.titre, "", ...m.paragraphes, "", ...(m.liste ?? []).flatMap((l) => [`• ${l.titre} : ${l.texte}`]), "", ...(m.apres ?? []), "", ...tous.map((b) => `${b.texte} : ${b.url}`)].join("\n").trim();
 }
 
 export async function envoyerEmail(destinataire: string, m: Message) {
