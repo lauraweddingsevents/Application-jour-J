@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { Bouton, Carte, Chargement, EnTetePage, Icones, MessageErreur, Vide } from "@/components/ui";
-import { exiger, useAgir, useDonnees, useEspace } from "@/lib/espace";
+import { lireTout, useAgir, useDonnees, useEspace } from "@/lib/espace";
 import { supabaseNavigateur } from "@/lib/supabase/navigateur";
 import { ajouterJours, albumOuvert, dateSuppression, formatDate } from "@/lib/calculs";
 import type { Media } from "@/lib/types";
@@ -82,7 +82,8 @@ function Galerie() {
   const { couple, droits, t, langue } = useEspace();
   const ta = t.album;
   const { donnees, erreur, recharger } = useDonnees(async () => {
-    const medias = (await exiger(supabaseNavigateur().from("medias").select("*").eq("couple_id", couple.id).order("cree_le"))) as Media[];
+    // Par paquets : un album peut dépasser les 1 000 lignes renvoyées d'un coup par Supabase
+    const medias = await lireTout<Media>((de, a) => supabaseNavigateur().from("medias").select("*").eq("couple_id", couple.id).order("cree_le").order("id").range(de, a));
     const signes: MediaSigne[] = [];
     for (let i = 0; i < medias.length; i += 100) {
       const lot = medias.slice(i, i + 100);

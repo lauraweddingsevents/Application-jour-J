@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { lireTout } from "@/lib/lireTout";
 
 // Tous les fichiers d'un dossier de stockage (pages de 1 000)
 async function listerFichiers(admin: SupabaseClient, seau: string, dossier: string) {
@@ -32,7 +33,12 @@ export async function supprimerCouple(admin: SupabaseClient, coupleId: string) {
 
 // Export de toutes les données d'un couple (fichiers : liens valables 7 jours)
 export async function exporterCouple(admin: SupabaseClient, coupleId: string) {
-  const lire = async (table: string, colonne = "couple_id") => (await admin.from(table).select("*").eq(colonne, coupleId)).data ?? [];
+  // Par paquets de 1 000 (un album peut en contenir davantage)
+  const lire = (table: string, colonne = "couple_id") =>
+    lireTout<Record<string, unknown> & { chemin: string; prenom_1: string; prenom_2: string; date_mariage: string }>((de, a) => {
+      const q = admin.from(table).select("*").eq(colonne, coupleId);
+      return (table === "medias" ? q.order("id") : q).range(de, a);
+    });
   const [couple] = await lire("couples", "id");
   const documents = await lire("documents");
   const medias = await lire("medias");

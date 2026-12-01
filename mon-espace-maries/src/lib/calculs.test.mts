@@ -6,6 +6,7 @@ import {
   dateSuppression, versInstant, ajouterMois,
 } from "./calculs.ts";
 import { convertirDeroule, jetonMaCoordo } from "./deroule.ts";
+import { lireTout } from "./lireTout.ts";
 
 let n = 0;
 function test(nom: string, f: () => void) {
@@ -107,6 +108,15 @@ test("lien Ma Coordo et déroulé sur plusieurs jours", () => {
   });
   assert.deepEqual(d.moments.map((m) => [m.titre, m.journee]), [["Dîner", "2027-09-10"], ["Cérémonie", "2027-09-11"], ["Soirée", "2027-09-11"]]);
   assert.equal(convertirDeroule(null).disponible, false);
+});
+
+// Imite Supabase, qui ne renvoie jamais plus de 1 000 lignes par demande
+const base = Array.from({ length: 2345 }, (_, i) => ({ id: i }));
+const fauxSupabase = async (de: number, a: number) => ({ data: base.slice(de, Math.min(a, de + 999) + 1), error: null });
+const toutes = await lireTout(fauxSupabase);
+test("au-delà de 1 000 lignes, rien n'est coupé (progression des couples, album)", () => {
+  assert.equal(toutes.length, 2345);
+  assert.equal(toutes.at(-1)?.id, 2344);
 });
 
 console.log(`\n${n} groupes de tests réussis.`);

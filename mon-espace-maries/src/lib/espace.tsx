@@ -122,6 +122,8 @@ export function useAgir(recharger: () => Promise<void>, langue: Langue, apres?: 
   return { agir, erreurAction, setErreurAction };
 }
 
+export { lireTout } from "./lireTout";
+
 // Lance une requête Supabase et lève l'erreur éventuelle
 export async function exiger<T>(requete: PromiseLike<{ data: T; error: { message: string; code?: string } | null }>): Promise<T> {
   const { data, error } = await requete;
