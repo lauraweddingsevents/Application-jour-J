@@ -89,3 +89,13 @@
   Filtres : toutes, sans réponse, en cours, signées. Jamais les coordonnées des mariés.
 - Statistiques : classements « Ceux qui répondent le plus » (réponses sans retrait,
   et combien signées) et « Ceux qui transmettent le plus » (10 premiers chacun).
+
+## Doublons et contact entre membres
+- Au dépôt d'une demande, la base compare (sans jamais les dévoiler) la date et les
+  coordonnées saisies avec les demandes existantes : même téléphone (« +33 6… » = « 06… »),
+  même e-mail ou même nom des mariés → avertissement « Ces mariés semblent déjà avoir été
+  transmis », avec le nom de l'auteur. Même métier → confirmation demandée avant de déposer.
+  Les autres demandes du même jour dans le même département sont aussi signalées.
+- Bouton « Contacter » sur chaque demande (vers l'auteur) et chaque fiche membre : le message
+  part par e-mail (même si le destinataire a coupé les e-mails automatiques), avec l'adresse
+  de l'expéditeur en « répondre à ». 20 messages par jour et par membre au maximum.

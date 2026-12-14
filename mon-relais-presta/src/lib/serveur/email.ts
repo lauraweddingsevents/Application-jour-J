@@ -54,13 +54,14 @@ function texte(m: Message) {
 }
 
 // Un destinataire, ou plusieurs en copie cachée (diffusion d'une nouvelle demande)
-export async function envoyerEmail(destinataires: string[], m: Message) {
+export async function envoyerEmail(destinataires: string[], m: Message, options: { repondreA?: string } = {}) {
   if (!emailConfigure() || destinataires.length === 0) return;
   const unique = destinataires.length === 1;
   await transporteur().sendMail({
     from: CONFIG.smtp.expediteur,
     to: unique ? destinataires[0] : CONFIG.smtp.expediteur,
     bcc: unique ? undefined : destinataires,
+    replyTo: options.repondreA,
     subject: m.sujet,
     text: texte(m),
     html: html(m),

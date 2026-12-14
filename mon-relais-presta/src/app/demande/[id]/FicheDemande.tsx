@@ -8,6 +8,7 @@ import { Case } from "@/components/ui/Case";
 import { ZoneTexte } from "@/components/ui/ZoneTexte";
 import { Pastille } from "@/components/demandes/Pastille";
 import { Signaler } from "@/components/Signaler";
+import { Contacter } from "@/components/Contacter";
 import { useMembre, nomMetier } from "@/lib/membre";
 import { supabaseNavigateur } from "@/lib/supabase/navigateur";
 import { messageErreur } from "@/lib/erreurs";
@@ -163,6 +164,9 @@ export function FicheDemande({ id }: { id: string }) {
         </Bouton>
       )}
 
+      {!d.je_suis_auteur && (
+        <Contacter membreId={d.auteur.id} nom={d.auteur.nom} demandeId={d.id} texteBouton={`Contacter ${d.auteur.nom} (auteur de la demande)`} />
+      )}
       {!d.je_suis_auteur && <Signaler cible="demande" id={d.id} />}
     </div>
   );
