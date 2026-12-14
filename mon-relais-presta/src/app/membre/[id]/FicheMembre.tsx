@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { BoutonLien } from "@/components/ui/Bouton";
 import { Carte } from "@/components/ui/Carte";
 import { Signaler } from "@/components/Signaler";
+import { Contacter } from "@/components/Contacter";
 import { useMembre, nomsMetiers } from "@/lib/membre";
 import { supabaseNavigateur } from "@/lib/supabase/navigateur";
 import { libelleDepartement, ZONES } from "@/lib/zones";
@@ -93,7 +94,14 @@ export function FicheMembre({ id }: { id: string }) {
         <p className="mt-2 text-xs text-encre-doux">Membre depuis le {new Date(f.cree_le).toLocaleDateString("fr-FR")}</p>
       </Carte>
 
-      {estMoi ? <BoutonLien href="/profil" variante="secondaire">Modifier ma fiche</BoutonLien> : <Signaler cible="membre" id={f.id} />}
+      {estMoi ? (
+        <BoutonLien href="/profil" variante="secondaire">Modifier ma fiche</BoutonLien>
+      ) : (
+        <>
+          {f.statut === "valide" && <Contacter membreId={f.id} nom={f.nom} />}
+          <Signaler cible="membre" id={f.id} />
+        </>
+      )}
     </div>
   );
 }

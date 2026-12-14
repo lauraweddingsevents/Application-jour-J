@@ -7,13 +7,14 @@ import { Carte } from "@/components/ui/Carte";
 import { Case } from "@/components/ui/Case";
 import { Champ } from "@/components/ui/Champ";
 import { Choix } from "@/components/ui/Choix";
+import { Contacter } from "@/components/Contacter";
 import { Liste } from "@/components/ui/Liste";
 import { ZoneTexte } from "@/components/ui/ZoneTexte";
 import { useMembre, nomMetier } from "@/lib/membre";
 import { supabaseNavigateur } from "@/lib/supabase/navigateur";
 import { messageErreur } from "@/lib/erreurs";
 import { notifier } from "@/lib/notifier";
-import { aujourdhuiIso, type DetailDemande, type ModeCoordonnees } from "@/lib/demandes";
+import { dateCourte, aujourdhuiIso, type DetailDemande, type ModeCoordonnees } from "@/lib/demandes";
 import { DEPARTEMENTS, ZONES } from "@/lib/zones";
 
 type Valeurs = {
@@ -94,6 +95,29 @@ export function FormulaireDemande() {
 
   const maj = <K extends keyof Valeurs>(cle: K, valeur: Valeurs[K]) => setV((x) => ({ ...x, [cle]: valeur }));
 
+  // Demandes déjà déposées à cette date (mêmes mariés, ou même département)
+  const [doublons, setDoublons] = useState<Doublon[]>([]);
+  useEffect(() => {
+    if (!v.date || !v.departement) return;
+    const minuterie = setTimeout(() => {
+      const coord = v.mode === "renseignees";
+      supabaseNavigateur()
+        .rpc("doublons_demande", {
+          p_date: v.date,
+          p_departement: v.departement,
+          p_nom: coord ? v.nom : "",
+          p_telephone: coord ? v.telephone : "",
+          p_email: coord ? v.email : "",
+          p_exclure: idModif,
+          p_groupe: idSource && source ? source.groupe_id : null,
+        })
+        .then(({ data }) => setDoublons((data as Doublon[]) ?? []));
+    }, 600);
+    return () => clearTimeout(minuterie);
+  }, [v.date, v.departement, v.nom, v.telephone, v.email, v.mode, idModif, idSource, source]);
+  const doublonsAffiches = v.date && v.departement ? doublons : [];
+  const memeMetier = doublonsAffiches.filter((x) => x.memes_maries && String(x.metier_id) === v.metier);
+
   // Métiers déjà demandés pour ce mariage (duplication)
   const dejaDemandes = new Set<number>(source && idSource ? [source.metier_id, ...source.groupe.map((g) => g.metier_id)] : []);
 
@@ -106,6 +130,9 @@ export function FormulaireDemande() {
       return setErreur("Indiquez au moins le téléphone ou l'e-mail des mariés.");
     if (!v.accord) return setErreur("Cochez la case : les mariés doivent être d'accord.");
     if (!v.informes) return setErreur("Cochez la case : les mariés doivent être informés que leurs coordonnées seront transmises à des prestataires de confiance.");
+    if (memeMetier.length > 0 && !window.confirm(
+      `Ces mariés semblent déjà avoir été transmis pour ce métier par ${memeMetier[0].auteur.nom}. Déposer quand même une nouvelle demande ?`,
+    )) return;
 
     const commun = {
       p_date: v.date,
@@ -222,6 +249,7 @@ export function FormulaireDemande() {
             </p>
           )}
 
+          <Doublons liste={doublonsAffiches} metierChoisi={v.metier} nomMetier={(id) => nomMetier(metiers, id)} />
           <Case id="accord" coche={v.accord} onChange={(x) => maj("accord", x)}>
             Les mariés sont d&apos;accord pour que leurs coordonnées soient transmises.
           </Case>
@@ -240,6 +268,79 @@ export function FormulaireDemande() {
           )}
         </form>
       </Carte>
+    </div>
+  );
+}
+
+type Doublon = {
+  id: string;
+  metier_id: number;
+  lieu: string;
+  departement: string;
+  statut: string;
+  cree_le: string;
+  auteur: { id: string; nom: string; entreprise: string };
+  je_suis_auteur: boolean;
+  memes_maries: boolean;
+  critere: string | null;
+};
+
+// Avertit si ce mariage semble déjà transmis, pour éviter les demandes en double
+function Doublons({ liste, metierChoisi, nomMetier }: { liste: Doublon[]; metierChoisi: string; nomMetier: (id: number) => string }) {
+  if (liste.length === 0) return null;
+  const memes = liste.filter((x) => x.memes_maries);
+  const autres = liste.filter((x) => !x.memes_maries);
+  return (
+    <div className="flex flex-col gap-3">
+      {memes.length > 0 && (
+        <div className="flex flex-col gap-3 rounded-2xl bg-or-clair/50 p-4 ring-1 ring-or">
+          <p className="font-medium">⚠️ Ces mariés semblent déjà avoir été transmis</p>
+          {memes.map((x) => (
+            <LigneDoublon key={x.id} x={x} metier={nomMetier(x.metier_id)} meme={String(x.metier_id) === metierChoisi} />
+          ))}
+          <p className="text-sm text-encre-doux">
+            En cas de doute, écrivez à l&apos;auteur pour vérifier qu&apos;il s&apos;agit bien des mêmes mariés.
+          </p>
+        </div>
+      )}
+      {autres.length > 0 && (
+        <div className="flex flex-col gap-2 rounded-2xl bg-creme-fonce/60 p-4">
+          <p className="text-sm font-medium">Déjà sur Relais Presta à cette date, dans ce département :</p>
+          {autres.map((x) => (
+            <LigneDoublon key={x.id} x={x} metier={nomMetier(x.metier_id)} meme={false} />
+          ))}
+          <p className="text-xs text-encre-doux">Peut-être les mêmes mariés ? Vous pouvez vérifier auprès de l&apos;auteur.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LigneDoublon({ x, metier, meme }: { x: Doublon; metier: string; meme: boolean }) {
+  return (
+    <div className="flex flex-col gap-2 border-t border-or-clair/60 pt-2 text-sm first-of-type:border-0">
+      <p>
+        <a href={`/demande/${x.id}`} target="_blank" rel="noopener noreferrer" className="font-medium text-or-fonce underline underline-offset-4">
+          {metier}
+        </a>{" "}
+        · {x.lieu} · déposée le {dateCourte(x.cree_le)} par {x.je_suis_auteur ? "vous" : x.auteur.nom}
+        {x.critere && <span className="text-encre-doux"> ({x.critere})</span>}
+      </p>
+      {meme && (
+        <p className="font-medium text-alerte">
+          Une demande existe déjà pour ce métier : inutile de la déposer une deuxième fois.
+        </p>
+      )}
+      {!x.je_suis_auteur && (
+        <Contacter
+          membreId={x.auteur.id}
+          nom={x.auteur.nom}
+          demandeId={x.id}
+          variante="discret"
+          texteBouton={`Écrire à ${x.auteur.nom} pour vérifier`}
+          messageInitial={`Bonjour, je m'apprêtais à déposer une demande pour un mariage le même jour : s'agit-il des mêmes mariés que ta demande ${metier} à ${x.lieu} ?`}
+        />
+      )}
     </div>
   );
 }

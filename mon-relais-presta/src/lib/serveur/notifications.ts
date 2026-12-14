@@ -243,6 +243,36 @@ async function traiterEvenement(c: Contexte, e: Evenement) {
       return;
     }
 
+    case "message": {
+      const expediteur = await c.membre(e.membre_id);
+      const destinataire = await c.membre(String(e.donnees?.destinataire ?? ""));
+      if (!expediteur || !destinataire || destinataire.statut !== "valide") return;
+      const d = await c.demande(e.demande_id);
+      const texte = String(e.donnees?.message ?? "");
+      // Message direct : envoyé même si le destinataire a coupé les e-mails automatiques
+      await envoyerEmail(
+        [destinataire.email],
+        {
+          sujet: `Message de ${expediteur.nom} sur Mon Relais Presta`,
+          titre: `${expediteur.nom} vous écrit`,
+          paragraphes: [
+            d ? `À propos de votre demande : ${c.resume(d)}.` : "",
+            `« ${texte} »`,
+            `Pour lui répondre, répondez simplement à cet e-mail (${expediteur.email}).`,
+          ].filter(Boolean),
+          bouton: d ? { texte: "Voir la demande", url: c.lien(d) } : { texte: `Voir la fiche de ${expediteur.nom}`, url: `${CONFIG.site}/membre/${expediteur.id}` },
+        },
+        { repondreA: expediteur.email },
+      ).catch((err) => console.error("Message non envoyé :", err));
+      if (destinataire.notif_push)
+        await envoyerPush(c.admin, [destinataire.id], {
+          titre: `Message de ${expediteur.nom}`,
+          texte: texte.slice(0, 100),
+          url: d ? `/demande/${d.id}` : `/membre/${expediteur.id}`,
+        });
+      return;
+    }
+
     case "signalement": {
       const auteur = await c.membre(e.membre_id);
       const { data: s } = await c.admin.from("signalements").select("id, cible, demande_id, membre_id, motif").eq("id", Number(e.donnees?.signalement)).maybeSingle();
